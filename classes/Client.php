@@ -10,7 +10,11 @@ class Client
     public function __construct(
         private string $nom,
         private string $prenom,
-        private string $telephone
+        private string $telephone,
+        private ?int $id = null,
+        private ?string $ville = null,
+        private ?string $email = null,
+        private ?string $obtentionPermisDate = null
     ) {
         $this->nom = trim($nom);
         $length = mb_strlen($this->nom);
@@ -37,5 +41,24 @@ class Client
     public function getTelephone(): string
     {
         return $this->telephone;
+    }
+    public function getId(): ?int
+    {
+
+        return $this->id;
+    }
+    public function getVille(): ?string
+    {
+
+        return $this->ville;
+    }
+    public function getEmail(): ?string
+    {
+
+        return $this->email;
+    }
+    public function getObtentionPermisDate(): ?string
+    {
+        return $this->obtentionPermisDate;
     }
 }

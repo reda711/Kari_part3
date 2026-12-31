@@ -1,31 +1,20 @@
 <?php 
-  require_once __DIR__ . "/../config/db.php";
-  $pdo = db();
-  $stmt = $pdo->prepare('select r.id, c.nom, v.modele, r.date_debut, r.date_fin, r.statut  from reservation r
-  join client c on r.client_id = c.id 
-  join vehicule v on r.vehicule_id = v.id
-  order by id'
-  );
-  $stmt->execute();
-  $stmtKpi = $pdo->prepare('select count(*) as c,
-  count(case when statut = "terminee" then 1 end) as t,
-  count(case when statut = "en_cours" then 1 end) as e
-  from reservation;');
-  $stmtKpi->execute();
-  $stmtClient = $pdo->prepare('select id,nom,prenom,telephone,ville from client;');
-  $stmtClient->execute();
-  $stmtVehicules = $pdo->prepare('select * from vehicule;');
-  $stmtVehicules->execute();
-  $stmtPaiemenet = $pdo->prepare('select p.id, c.nom, c.prenom, p.date_paiement, p.montant, p.mode from paiement p
-  join reservation r on p.reservation_id = r.id
-  join client c on r.client_id = c.id; 
-  ;');
-  $stmtPaiemenet->execute();
-  $stmtEntretien = $pdo->prepare('select v.marque, v.modele, e.type, e.date_prevue,e.date_realisee, e.cout from entretien e
-  join vehicule v on v.id = e.vehicule_id;
-  ');
-  $stmtEntretien->execute();
+declare(strict_types=1);
+require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../classes/Client.php";
+$pdo = db();
+$clients = [];
+$stmt = $pdo->prepare('select * from client');
+$stmt->execute();
+while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+    $client = new Client($row['nom'], $row['prenom'],$row['telephone'],$row['id'],$row['ville'],$row['email'],$row['obtention_permis_date']);
+    $clients[] = $client;
+    }
+
+
 ?>
+
+
 <!doctype html>
 <html lang="fr">
 <head>
@@ -120,7 +109,7 @@
       color: white;
     }
 
-    .layout:not(:has(.screen:is(:target, :has(:target)))) a[href="#reservations"],
+    .layout:not(:has(.screen:is(:target, :has(:target)))) a[href="#clients"],
     .layout:has(#reservations:is(:target, :has(:target))) .nav a[href="#reservations"],
     .layout:has(#clients:is(:target, :has(:target))) .nav a[href="#clients"],
     .layout:has(#vehicules:is(:target, :has(:target))) .nav a[href="#vehicules"],
@@ -138,7 +127,7 @@
     }
 
     .screen { display: none; }
-    .screen:first-child,
+    .screen#clients,
     .screen:is(:target, :has(:target)) { display: block; }
 
     main:has(.screen:is(:target, :has(:target)))
@@ -183,6 +172,41 @@
       color: #4b5c53;
       cursor: not-allowed;
     }
+
+    .client-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      white-space: nowrap;
+    }
+
+    .client-action {
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: .4rem .65rem;
+      font-size: .85rem;
+      font-weight: 650;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+
+    .client-action.client-action--edit {
+      color: #106653;
+      background: #e2f2e9;
+      border-color: #b9ded0;
+    }
+
+    .client-action--edit:not(:disabled):hover { background: #c8e7d8; }
+
+    .client-action.client-action--delete {
+      color: #a12b35;
+      background: #fce8e8;
+      border-color: #efc3c6;
+    }
+
+    .client-action--delete:not(:disabled):hover { background: #f8d6d8; }
+
+    .client-action:disabled { opacity: .85; cursor: not-allowed; }
 
     .stats {
       display: grid;
@@ -301,14 +325,14 @@
 <body>
   <div class="layout">
     <aside class="sidebar">
-      <a class="brand" href="#reservations">
+      <a class="brand" href="#clients">
         <span class="brand-mark" aria-hidden="true">K</span>
         <span><strong>Kraya</strong><small>Agence de Nador</small></span>
       </a>
 
       <nav class="nav" aria-label="Navigation principale">
-        <a href="#reservations">Réservations</a>
         <a href="#clients">Clients</a>
+        <a href="#reservations">Réservations</a>
         <a href="#vehicules">Véhicules</a>
         <a href="#paiements">Paiements</a>
         <a href="#entretiens">Entretiens</a>
@@ -326,11 +350,11 @@
         </header>
 
         <div class="stats">
-          <?php while($row = $stmtKpi->fetch(PDO::FETCH_BOTH)):?>
-          <div class="stat"><span>Réservations</span><strong><?= $row['c']  ?></strong></div>
-          <div class="stat"><span>En cours</span><strong><?= $row['e']  ?></strong></div>
-          <div class="stat"><span>Terminées</span><strong><?= $row['t']  ?></strong></div>
-          <?php endwhile ?>
+          
+          <div class="stat"><span>Réservations</span><strong>0</strong></div>
+          <div class="stat"><span>En cours</span><strong>0</strong></div>
+          <div class="stat"><span>Terminées</span><strong>0</strong></div>
+          
         </div>
 
         <section class="card" aria-labelledby="titre-liste-reservations">
@@ -347,18 +371,7 @@
                   <th scope="col">Statut</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <?php while ($row = $stmt->fetch(PDO::FETCH_ASSOC)): ?>
-                    <th class='row'><?= e($row['id']) ?></th>
-                    <td><?= e($row['nom']) ?></td>
-                    <td><?= e($row['modele']) ?></td>
-                    <td><?= e($row['date_debut']) ?></td>
-                    <td><?= e($row['date_fin']) ?></td>
-                    <td><span class="tag <?= e($row['statut'])?>"><?= e($row['statut'])?></span></td>
-                </tr>
-                <?php endwhile; ?>
-              </tbody>
+              <tbody></tbody>
             </table>
           </div>
         </section>
@@ -371,20 +384,14 @@
                 Client
                 <select name="client_id" required>
                   <option value="">Choisir un client</option>
-                  <?php while($row = $stmtClient->fetch(PDO::FETCH_BOTH)):?>
-                    <option value="<?= e($row['id']) ?>>
-                      <?= e($row['nom']) ?>
-                    </option>
-                    <?php endwhile; ?>
+                  
                   </select>
               </label>
               <label>
                 Véhicule
                 <select name="vehicule_id" required>
                   <option value="">Choisir un véhicule</option>
-                  <?php while($row = $stmtVehicules->fetch(PDO::FETCH_BOTH)):?>
-                  <option value=""><?= e($row['marque']) ?> <?=e($row['modele'])?></option>
-                  <?php endwhile; ?>
+                  
                 </select>
               </label>
               <label>Date de début <input type="date" name="date_debut" required></label>
@@ -437,22 +444,21 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <?php $stmtClient->execute(); while($row = $stmtClient->fetch(PDO::FETCH_BOTH)): ?>
-                    <th scope="row"><?= $row['nom']?></th>
-                    <td><?= $row['prenom']?></td>
-                  <td><?= $row['telephone']?></td>
-                  <td><?= $row['ville'] ?? ''; ?></td>
-                  <td>
-                    <a href="./clients/edit.php?id=<?=$row['id']?>"><button type="button" class="button" >Modifier</button></a>
-                    <form method="post" action="clients/delete.php">
-                      <input type="hidden" value="<?=$row['id']?>">
-                      <a href="clients/delete.php?id=<?=$row['id']?>"><button type="submit" class="button">Supprimer</button></a>
-                    </form>
-                  </td>
-                </tr>
-                <?php endwhile; ?>
-              </tbody>
+              <?php foreach ($clients as $client): ?>
+                  <tr>
+                    <td><?=e($client->getNom())?></td>
+                    <td><?=e($client->getPrenom())?></td>
+                    <td><?=e($client->getTelephone())?></td>
+                    <td><?=e($client->getVille() ?? "")?></td>
+                    <td>
+                      <div class="client-actions">
+                        <button type="button" class="client-action client-action--edit" disabled>Modifier</button>
+                        <button type="button" class="client-action client-action--delete" disabled>Supprimer</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <?php endforeach; ?>
+                </tbody>
             </table>
           </div>
         </section>
@@ -502,17 +508,7 @@
                   <th scope="col" class="amount">Tarif par jour</th>
                 </tr>
               </thead>
-              <tbody>
-                <?php $stmtVehicules->execute(); while($row = $stmtVehicules->fetch(PDO::FETCH_BOTH)): ?>
-                <tr>
-                  <th scope="row"><?= $row['immatriculation']?></th>
-                  <td><?= $row['marque']?> <?= $row['modele']?></td>
-                  <td><?= $row['carburant']?></td>
-                  <td><?= $row['kilometrage']?> Km</td>
-                  <td class="amount"><?= $row['prix_jour']?>  Centimes</td>
-                </tr>
-                <?php endwhile; ?>
-              </tbody>
+              <tbody></tbody>
             </table>
           </div>
         </section>
@@ -576,17 +572,7 @@
                   <th scope="col" class="amount">Montant</th>
                 </tr>
               </thead>
-              <tbody>
-                <?php while($row = $stmtPaiemenet->fetch(PDO::FETCH_BOTH)):?>
-                <tr>
-                  <th scope="row"><?= e($row['id']) ?></th>
-                  <td><?= e($row['nom']) ?> <?= e($row['prenom']) ?></td>
-                  <td><?= e($row['date_paiement']) ?></td>
-                  <td><?= e($row['mode']) ?></td>
-                  <td class="amount"><?= e($row['montant']) ?></td>
-                </tr>
-                <?php endwhile;?>
-              </tbody>
+              <tbody></tbody>
             </table>
           </div>
         </section>
@@ -645,17 +631,7 @@
                   <th scope="col" class="amount">Coût</th>
                 </tr>
               </thead>
-              <tbody>
-                <?php while($row = $stmtEntretien->fetch(PDO::FETCH_ASSOC)): ?>
-                <tr>
-                  <th scope="row"><?= $row['marque'] ?> <?= $row['modele'] ?></th>
-                  <td><?= $row['type'] ?></td>
-                  <td><span class="tag planned"><?= $row['date_prevue']  ?? "--" ?> </span></td>
-                  <td><span class="tag planned"><?= $row['date_realisee'] ?? "--" ?> </span></td>
-                  <td class="amount"><?= $row['cout'] ?></td>
-                </tr>
-                <?php endwhile; ?>
-              </tbody>
+              <tbody></tbody>
             </table>
           </div>
         </section>

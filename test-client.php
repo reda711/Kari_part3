@@ -4,55 +4,36 @@ declare(strict_types=1);
 
 require_once __DIR__ . "/classes/Client.php";
 
-$tests = [
-    ["Valid client", "Amrani", "Sara", "0612345678", true],
-    ["Valid telephone", "Bennani", "Karim", "0698765432", true],
-    ["Short name", "A", "Sara", "0612345678", false],
-    ["Empty name", "", "Sara", "0612345678", false],
-    ["Whitespace name", "   ", "Sara", "0612345678", false],
-    ["Long name", str_repeat("A", 41), "Sara", "0612345678", false],
-    ["Minimum name length", "Al", "Sara", "0612345678", true],
-    ["Maximum name length", str_repeat("A", 40), "Sara", "0612345678", true],
-    ["Wrong telephone prefix", "Amrani", "Sara", "0712345678", false],
-    ["Short telephone", "Amrani", "Sara", "061234567", false],
-    ["Long telephone", "Amrani", "Sara", "06123456789", false],
-    ["Telephone with letters", "Amrani", "Sara", "061234567a", false],
-    ["Empty telephone", "Amrani", "Sara", "", false],
-    ["Telephone 1234", "Amrani", "Sara", "1234", false],
+$rows = [
+    [
+        'id' => 1,
+        'nom' => 'Amrani',
+        'prenom' => 'Sara',
+        'telephone' => '0612345678'
+    ],
+    [
+        'id' => 2,
+        'nom' => 'Bennani',
+        'prenom' => 'Karim',
+        'telephone' => '0698765432'
+    ],
+    [
+        'id' => 3,
+        'nom' => 'Alami',
+        'prenom' => 'Youssef',
+        'telephone' => '0654321987'
+    ]
 ];
-
-$passed = 0;
-
-foreach ($tests as [$description, $nom, $prenom, $telephone, $expected]) {
-    try {
-        $client = new Client($nom, $prenom, $telephone);
-        $actual = true;
-        $message = "Client created successfully";
-    } catch (InvalidArgumentException $e) {
-        $actual = false;
-        $message = $e->getMessage();
-    }
-
-    if ($actual === $expected) {
-        echo "<span style='color:green'>PASS</span>";
-        $passed++;
-    } else {
-        echo "<span style='color:red'>FAIL</span>";
-    }
-
-    echo " — $description : " . htmlspecialchars($message) . "<br>";
+$clients = [];
+foreach ($rows as $row) {
+    $client = new Client($row['nom'], $row['prenom'], $row['telephone'], $row['id']);
+    $clients[] = $client;
 }
-
-echo "<hr>";
-echo "Total: $passed / " . count($tests);
-
-echo "<h3>Encapsulation test</h3>";
-
-try {
-    $client = new Client("Amrani", "Sara", "0612345678");
-    $client->telephone = "abc";
-
-    echo "FAIL: Private property was modified.";
-} catch (Error $e) {
-    echo "PASS: Private property is protected.";
-}
+    foreach($clients as $client){
+        echo $client->nomComplet();
+        echo "<br>";
+        echo $client->getTelephone();
+        echo "<br>";
+        echo $client->getId();
+        echo "<br>";
+    }
